@@ -26,6 +26,15 @@ from ..correlation.correlator import EventCorrelator
 # --- Adapter Imports ---
 from ..ingestion.adapters import MetricAdapter, LiveAdapter, SimAdapter
 
+
+def calculate_amplification_ratio(sent_delta: int, recv_delta: int) -> float:
+    sent = max(0, sent_delta)
+    received = max(0, recv_delta)
+    if received == 0:
+        return float("inf") if sent > 0 else 1.0
+    return sent / received
+
+
 class CoherenceSentinel:
     def __init__(self) -> None:
         self.history: deque[SystemMetrics] = deque(maxlen=CONFIG.window_size_seconds)
@@ -106,7 +115,7 @@ class CoherenceSentinel:
             # Net
             s_delta = newest.net_sent_packets - oldest.net_sent_packets
             r_delta = newest.net_recv_packets - oldest.net_recv_packets
-            amp_ratio = (s_delta / r_delta) if r_delta > 0 else 1.0
+            amp_ratio = calculate_amplification_ratio(s_delta, r_delta)
 
             metrics = {
                 "cpu_mean": cpu_mean,
@@ -125,7 +134,7 @@ class CoherenceSentinel:
             elif amp_ratio > CONFIG.amplification_ratio_limit:
                 veto = {"type": "INTENT", "action": "CAP_RETRIES", "reason": f"Amp {amp_ratio:.2f}x > Limit"}
 
-            status = "INSTABLE" if veto else "STABLE"
+            status = "UNSTABLE" if veto else "STABLE"
             
             # 3. Advanced Analysis (The Brain)
             # Upgrades the analysis to generate a Narrative
@@ -182,16 +191,16 @@ def make_dashboard(sentinel_data: Dict[str, Any]) -> Layout:
     err = sentinel_data.get("error")
     brain_status = sentinel_data.get("brain", "unknown")
 
-    color_map = {"STABLE": "green", "INSTABLE": "red", "WARMUP": "yellow", "ERROR": "magenta", "STALE": "grey50"}
+    color_map = {"STABLE": "green", "UNSTABLE": "red", "WARMUP": "yellow", "ERROR": "magenta", "STALE": "grey50"}
     
     # Priority: Error > Narrative > Veto > Status
     if narrative and hasattr(narrative, 'risk_score') and narrative.risk_score > 0.5:
         # Advanced Incident detected
         status_disp = "CRITICAL"
         header_col = "red"
-    elif status == "INSTABLE" and not narrative:
+    elif status == "UNSTABLE" and not narrative:
         # Basic Veto only
-        status_disp = "INSTABLE"
+        status_disp = "UNSTABLE"
         header_col = "red"
     else:
         status_disp = status

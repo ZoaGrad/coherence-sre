@@ -20,7 +20,7 @@
 
 **Coherence SRE** is a read-only site reliability analysis framework for high-variance, mission-critical environments.
 
-Rather than relying on static thresholds or trained models, Coherence evaluates second-order changes in system telemetry — variance, rate-of-change, and amplification — to identify early indicators of instability that precede service degradation.
+Rather than relying on trained models or opaque scoring, Coherence evaluates deterministic rolling-window signals — variance, rate-of-change, and amplification — against explicit thresholds to identify early indicators of instability that precede service degradation.
 
 The framework is designed for deterministic behavior, reproducible analysis, and safe deployment in air-gapped or regulated infrastructure.
 
@@ -61,7 +61,7 @@ graph TD
         D -->|StdDev Calculation| E[Threshold Logic];
     end
     
-    E -->|Signal > 2.0σ| F[VETO SIGNAL];
+    E -->|Signal > configured limit| F[VETO SIGNAL];
     E -->|Stream| G[Glass Cockpit];
     
     class A,B,G logic;
